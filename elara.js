@@ -7,7 +7,7 @@
     /* ================= SETTINGS: edit these ================= */
     var CONFIG = {
       API_URL: "https://intpkci2hzqrvykqdtkio2thry0ogmmy.lambda-url.us-east-2.on.aws/",
-      IMG_BASE: "elara/", // folder holding wave.webp, present.webp, think.webp, cheer.webp
+      IMG_BASE: "elara/", // folder holding elara-idle.webp, elara-greeting.webp, elara-thinking.webp, elara-talking.webp, elara-celebrating.webp
       SITE: "https://jesoyer.com", // site-relative links from Elara (like /projects) open here
       // Links she writes as [label](address) only become clickable if the host is listed here.
       ALLOWED_HOSTS: [
@@ -29,7 +29,7 @@
   
     var AV_DEFAULT = 112, AV_MIN = 80, AV_MAX = 300, AV_RATIO = 1.08, EDGE = 8;
     var PANEL_DEF = { w: 340, h: 470 }, PANEL_MIN = { w: 300, h: 260 }, PANEL_MAX_W = 640;
-    var POSES = ["present", "wave", "think", "cheer"];
+    var POSES = ["idle", "greeting", "thinking", "talking", "celebrating"]; // files: elara-<name>.webp
     var CHIPS = ["Tell me about Jesus", "What is Clerk's Corner?", "What's the Cloud Resume Challenge?"];
   
     var reduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -193,8 +193,8 @@
     var inner = el("div", "elara-inner is-idle");
     var imgs = {};
     POSES.forEach(function (p) {
-      var i = el("img", "elara-img", null, { src: CONFIG.IMG_BASE + p + ".webp", alt: "", draggable: "false" });
-      i.style.opacity = p === "present" ? "1" : "0";
+      var i = el("img", "elara-img", null, { src: CONFIG.IMG_BASE + "elara-" + p + ".webp", alt: "", draggable: "false" });
+      i.style.opacity = p === "idle" ? "1" : "0";
       imgs[p] = i; inner.appendChild(i);
     });
     var sparkles = [1, 2, 3].map(function (n) { var s = el("i", "elara-sp elara-sp" + n, "✦"); inner.appendChild(s); return s; });
@@ -210,7 +210,7 @@
     var wrap = el("div", "elara-wrap elara-hidden");
     var panel = el("div", "elara-panel", null, { role: "dialog", "aria-label": "Chat with Elara" });
     var head = el("div", "elara-head");
-    var face = el("img", "elara-face", null, { src: CONFIG.IMG_BASE + "present.webp", alt: "" });
+    var face = el("img", "elara-face", null, { src: CONFIG.IMG_BASE + "elara-idle.webp", alt: "" });
     var title = el("div", "elara-title"); title.appendChild(el("strong", null, "Elara")); title.appendChild(el("span", null, "Jesus's AI assistant"));
     var clearBtn = el("button", "elara-link", "Clear", { type: "button" });
     var closeBtn = el("button", "elara-close", "×", { type: "button", "aria-label": "Close chat" });
@@ -250,12 +250,16 @@
     }
   
     /* ---------- pose + layout ---------- */
-    function currentPose() { return S.loading ? "think" : (S.burst || "present"); }
+    function currentPose() {
+      if (S.loading) return "thinking";
+      if (S.burst) return S.burst;
+      return S.typing ? "talking" : "idle";
+    }
     function render() {
       var pose = currentPose();
       POSES.forEach(function (p) { imgs[p].style.opacity = pose === p ? "1" : "0"; });
-      inner.className = "elara-inner " + (pose === "think" ? "is-think" : (S.typing && !S.loading ? "is-talk" : "is-idle"));
-      var spark = S.loading || pose === "cheer";
+      inner.className = "elara-inner " + (pose === "thinking" ? "is-think" : (pose === "talking" ? "is-talk" : "is-idle"));
+      var spark = S.loading || pose === "celebrating";
       sparkles.forEach(function (s) { s.classList.toggle("on", spark); });
       sendBtn.disabled = S.loading;
       input.disabled = S.loading;
@@ -311,7 +315,7 @@
     function hideBubble() { bubble.classList.add("elara-hidden"); }
   
     function openChat() {
-      S.open = true; hideBubble(); layout(); burst("wave", 1600);
+      S.open = true; hideBubble(); layout(); burst("greeting", 1600);
       later(function () { input.focus(); }, 50);
     }
     function closeChat() { S.open = false; layout(); }
@@ -328,7 +332,7 @@
       S.typing = true; render();
       (function step() {
         renderSegs(d, segs, n); list.scrollTop = list.scrollHeight;
-        if (n >= total) { S.typing = false; render(); burst("cheer", 2200); return; }
+        if (n >= total) { S.typing = false; render(); burst("celebrating", 2200); return; }
         n = Math.min(total, n + 2); later(step, 22);
       })();
     }
@@ -387,7 +391,7 @@
       var d = drag; drag = null;
       try { av.releasePointerCapture(e.pointerId); } catch (x) { /* ignore */ }
       av.classList.remove("is-dragging");
-      if (d.moved) { savePos(); burst("cheer", 900); } else if (S.open) closeChat(); else openChat();
+      if (d.moved) { savePos(); burst("celebrating", 900); } else if (S.open) closeChat(); else openChat();
     }
     av.addEventListener("pointerup", endDrag);
     av.addEventListener("pointercancel", endDrag);
@@ -433,7 +437,7 @@
   
     /* ---------- hide / restore ---------- */
     hideBtn.addEventListener("click", function () { S.hidden = true; S.open = false; put("session", "elara-hidden", "1"); layout(); });
-    tab.addEventListener("click", function () { S.hidden = false; put("session", "elara-hidden", "0"); layout(); burst("wave", 2000); });
+    tab.addEventListener("click", function () { S.hidden = false; put("session", "elara-hidden", "0"); layout(); burst("greeting", 2000); });
   
     window.addEventListener("resize", function () { S.pos = clampPos(S.pos, S.avW); layout(); });
   
@@ -441,6 +445,6 @@
     resetList(); render(); layout();
     if (!S.hidden && get("session", "elara-greeted") !== "1") {
       put("session", "elara-greeted", "1");
-      later(function () { burst("wave", 5000); showBubble(CONFIG.GREETING, 8000); }, 1200);
+      later(function () { burst("greeting", 5000); showBubble(CONFIG.GREETING, 8000); }, 1200);
     }
   })();
